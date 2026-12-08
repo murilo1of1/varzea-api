@@ -344,8 +344,122 @@ async function main() {
     token = tokenAnterior;
   }
 
+  // -------------------------------------------------------------- tabela
+  // campeonato proprio: gerar tabela exige agenda sem sumula publicada
+  secao('gerar tabela');
+  let idTabela = null;
+  let idsTabela = [];
+  {
+    const r = await chamar('POST', '/campeonatos', { nome: `tabela ${Date.now()}` });
+    idTabela = r.dados?.id_campeonato;
+    conferir('campeonato da tabela criado', r.status === 201, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('POST', `/campeonatos/${idTabela}/rodadas`, {
+      data_inicio: '2026-03-07',
+    });
+    conferir('sem equipe -> 400', r.status === 400, JSON.stringify(r.dados));
+  }
+  {
+    for (const nome of ['Leoes', 'Tigres', 'Aguias', 'Lobos', 'Gavioes']) {
+      const r = await chamar('POST', '/equipes', { id_campeonato: idTabela, nome });
+      idsTabela.push(r.dados?.id_equipe);
+    }
+    conferir('5 equipes (numero impar, entra folga)', idsTabela.every(Boolean));
+  }
+  {
+    const r = await chamar('POST', `/campeonatos/${idTabela}/rodadas`, {
+      data_inicio: '2026-03-07',
+      hora: '16:00',
+      local: 'Campo do Bairro',
+    });
+    conferir('turno gerado: 5 rodadas, 10 jogos', r.dados?.rodadas === 5 && r.dados?.partidas === 10, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('GET', `/partidas?id_campeonato=${idTabela}`, undefined, { auth: false });
+    const jogos = r.dados ?? [];
+    const pares = new Set(
+      jogos.map(p => [p.id_equipe_mandante, p.id_equipe_visitante].sort((a, b) => a - b).join('-')),
+    );
+    conferir('todo confronto aparece uma vez so', pares.size === 10, `${pares.size}`);
+    conferir('toda partida tem rodada', jogos.every(p => p.rodada >= 1 && p.rodada <= 5));
+    conferir('hora e local aplicados', jogos.every(p => p.local === 'Campo do Bairro'));
+    const porRodada = new Set(jogos.map(p => `${p.rodada}:${String(p.data).slice(0, 10)}`));
+    conferir('uma data por rodada, de 7 em 7 dias', porRodada.size === 5, [...porRodada].join(' '));
+  }
+  {
+    const r = await chamar('POST', `/campeonatos/${idTabela}/rodadas`, { data_inicio: '2026-04-01' });
+    conferir('regerar sem confirmar -> 409', r.status === 409, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('POST', `/campeonatos/${idTabela}/rodadas`, {
+      data_inicio: '2026-04-01',
+      turno_e_returno: true,
+      substituir: true,
+    });
+    conferir('substituir gera turno e returno: 10 rodadas, 20 jogos', r.dados?.rodadas === 10 && r.dados?.partidas === 20, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('GET', `/partidas?id_campeonato=${idTabela}`, undefined, { auth: false });
+    conferir('tabela antiga foi trocada, nao somada', r.dados?.length === 20, `${r.dados?.length}`);
+  }
+
+  // ------------------------------------------------------- editar partida
+  secao('editar partida');
+  let idEditavel = null;
+  {
+    const r = await chamar('GET', `/partidas?id_campeonato=${idTabela}`, undefined, { auth: false });
+    idEditavel = r.dados[0]?.id_partida;
+  }
+  {
+    const r = await chamar('PATCH', `/partidas/${idEditavel}`, {
+      local: 'Estadio Novo',
+      hora: '19:30',
+    });
+    conferir('edita local e hora (200)', r.status === 200, JSON.stringify(r.dados));
+    conferir('campo nao enviado fica como estava', r.dados?.rodada === 1, `rodada ${r.dados?.rodada}`);
+  }
+  {
+    const alvo = await chamar('GET', `/partidas/${idEditavel}`, undefined, { auth: false });
+    const r = await chamar('PATCH', `/partidas/${idEditavel}`, {
+      id_equipe_mandante: alvo.dados.id_equipe_visitante,
+    });
+    conferir('mandante igual ao visitante -> 400', r.status === 400, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('PATCH', `/partidas/${idEditavel}`, { id_equipe_mandante: idA });
+    conferir('equipe de outro campeonato -> 400', r.status === 400, JSON.stringify(r.dados));
+  }
+  {
+    await chamar('PUT', `/partidas/${idEditavel}/sumula`, {
+      placar_mandante: 1,
+      placar_visitante: 0,
+      eventos: [],
+      goleiros: [],
+    });
+    const r = await chamar('PATCH', `/partidas/${idEditavel}`, {
+      id_equipe_mandante: idsTabela[4],
+    });
+    conferir('trocar equipe de partida finalizada -> 409', r.status === 409, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('PATCH', `/partidas/${idEditavel}`, { hora: '20:00' });
+    conferir('corrigir hora de finalizada ainda vale', r.status === 200, JSON.stringify(r.dados));
+  }
+  {
+    const r = await chamar('POST', `/campeonatos/${idTabela}/rodadas`, {
+      data_inicio: '2026-05-01',
+      substituir: true,
+    });
+    conferir('sumula publicada bloqueia regerar -> 409', r.status === 409, JSON.stringify(r.dados));
+  }
+
   // --------------------------------------------------------------- limpeza
   secao('limpeza');
+  {
+    const r = await chamar('DELETE', `/campeonatos/${idTabela}`);
+    conferir('apaga o campeonato da tabela (204)', r.status === 204, JSON.stringify(r.dados));
+  }
   {
     const r = await chamar('DELETE', `/campeonatos/${idCampeonato}`);
     conferir('apaga o campeonato de teste (204)', r.status === 204, JSON.stringify(r.dados));

@@ -43,6 +43,7 @@ LAN, que é a que o celular usa.
 | `npm run db:migrate` | aplica `migrations/*.sql` pendentes · idempotente |
 | `npm run db:seed` | cria o usuário organizador · idempotente |
 | `npm run db:seed -- --exemplo` | adiciona campeonato de demonstração |
+| `npm test` | teste de fumaça contra a API no ar |
 
 O `db:migrate` registra o que já rodou na tabela `_migracao`, então rodar duas
 vezes não repete nada.
@@ -121,10 +122,32 @@ Jogador vem com os agregados da view (`gols`, `assistencias`, `amarelos`,
 | `GET` | `/partidas?id_campeonato=1&status=agendado` | — |
 | `GET` | `/partidas/proxima?id_campeonato=1` | — |
 | `GET` | `/partidas/:id` | — |
-| `POST` · `DELETE` | `/partidas` · `/partidas/:id` | dono |
+| `POST` · `PATCH` · `DELETE` | `/partidas` · `/partidas/:id` | dono |
+| `POST` | `/campeonatos/:id/rodadas` | dono |
 | `GET` | `/partidas/:id/sumula` | — |
 | `PUT` | `/partidas/:id/sumula` | dono |
 | `DELETE` | `/partidas/:id/sumula` | dono |
+
+`POST /campeonatos/:id/rodadas` monta a tabela inteira de todos contra todos
+(método do círculo), numerando as rodadas e espaçando as datas:
+
+```jsonc
+// POST /campeonatos/3/rodadas
+{
+  "data_inicio": "2026-03-07",
+  "hora": "15:00",            // opcional, padrão 15:00
+  "local": "Campo do Zé",     // opcional
+  "dias_entre_rodadas": 7,    // opcional, padrão 7
+  "turno_e_returno": true,    // opcional, padrão false
+  "substituir": false         // troca a agenda atual
+}
+// 201 -> { "rodadas": 14, "partidas": 56 }
+```
+
+Recusa com `409` se houver súmula publicada (regerar apagaria resultado) e,
+sem `substituir`, se já houver agenda. `PATCH /partidas/:id` corrige data,
+horário e local a qualquer momento; trocar de equipe só enquanto a partida
+está agendada, porque a súmula aponta para os jogadores dessas equipes.
 
 `PUT` e não `POST` porque a súmula é recurso único da partida: reenviar
 substitui. É isso que permite corrigir placar errado. `DELETE` despublica e
@@ -168,8 +191,8 @@ ganharia sempre (era o bug do app).
 ## Teste
 
 ```bash
-npm start                      # num terminal
-node scripts/testar-api.js     # noutro
+npm start     # num terminal
+npm test      # noutro
 ```
 
 52 verificações: sessão, CRUD, permissão entre organizadores, validação de
@@ -228,7 +251,7 @@ varzea-api/
         ├── campeonatos.js
         ├── equipes.js
         ├── jogadores.js
-        ├── partidas.js      inclui a súmula (PUT/DELETE)
+        ├── partidas.js      inclui a súmula (PUT/DELETE) e o gerador de tabela
         └── estatisticas.js  /classificacao, /estatisticas/*
 ```
 
