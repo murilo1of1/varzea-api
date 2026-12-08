@@ -1,10 +1,4 @@
-/**
- * Senha e token.
- *
- * A senha nunca e guardada, nem logada, nem devolvida: so o hash bcrypt vai
- * para a coluna senha_hash. O token e assinado com SECRET do .env — o mesmo
- * detalhe que o README da referencia manda conferir quando o app toma 401.
- */
+/** Senha e token. So o hash bcrypt vai para o banco; o token usa SECRET do .env. */
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
@@ -39,12 +33,7 @@ function lerToken(cabecalho) {
   }
 }
 
-/**
- * Exige sessao valida e carrega o usuario em req.usuario.
- *
- * Confere no banco, nao so no token: usuario apagado nao continua entrando
- * ate o token vencer.
- */
+/** Exige sessao e carrega req.usuario. Confere no banco: usuario apagado nao entra. */
 const exigirSessao = rota(async (req, _res, next) => {
   const carga = lerToken(req.get('authorization'));
   if (!carga) throw naoAutenticado();

@@ -50,12 +50,8 @@ api.use(uploads);
 
 app.use(prefixo, api);
 
-/**
- * Serve as imagens enviadas. Fora do prefixo da API de proposito: e arquivo
- * estatico, nao recurso REST, e a URL guardada no banco fica curta.
- * `fallthrough: false` faz arquivo inexistente virar 404 aqui, em vez de
- * seguir e cair no handler de rota nao encontrada com mensagem errada.
- */
+// imagem e arquivo estatico, fora do prefixo da API; fallthrough:false faz
+// arquivo inexistente virar 404 aqui, em vez de cair no handler de rota
 app.use(
   '/uploads',
   express.static(PASTA_UPLOADS, {

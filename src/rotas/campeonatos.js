@@ -1,9 +1,4 @@
-/**
- * Recurso /campeonatos
- * GET lista | GET :id | POST cria | PATCH altera | DELETE remove
- *
- * Leitura e publica. Escrita exige sessao, e so o dono mexe no proprio.
- */
+/** /campeonatos — leitura publica; escrita exige sessao, e so o dono mexe. */
 const { Router } = require('express');
 
 const { consultar, umaLinha } = require('../db');

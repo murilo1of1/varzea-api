@@ -1,15 +1,9 @@
 /**
- * Recurso /equipes
- * GET ?id_campeonato= | GET :id | POST | PATCH | DELETE
+ * /equipes — leitura publica, escrita do dono.
  *
- * Sobre excluir equipe com historico: a trava continua, mas por outro motivo.
- * No app ela existia porque a classificacao era contador acumulado e apagar
- * corrompia o numero — esse problema morreu com a view. O que sobra e que a
- * partida guarda o placar, e `partida -> equipe` e NO ACTION de proposito:
- * apagar a equipe apagaria tambem o resultado do adversario. Entao aqui se
- * devolve 409 com o motivo, em vez de deixar o banco cuspir FK violation.
- *
- * Jogador, ao contrario, sai por CASCADE da equipe — e dependente dela.
+ * Equipe com partida da 409: `partida -> equipe` e NO ACTION de proposito,
+ * senao apagar a equipe levaria o resultado do adversario. Jogador sai por
+ * CASCADE, que e dependente dela.
  */
 const { Router } = require('express');
 

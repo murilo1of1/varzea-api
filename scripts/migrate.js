@@ -1,8 +1,6 @@
 /**
- * Aplica as migrations de migrations/*.sql em ordem de nome.
- *
- * Idempotente: o que ja rodou fica registrado em _migracao e nao roda de novo.
- * Cada arquivo roda numa transacao — se falhar no meio, nao deixa metade.
+ * Aplica migrations/*.sql em ordem de nome, cada uma numa transacao.
+ * Idempotente: o que ja rodou fica registrado em _migracao.
  */
 const fs = require('fs');
 const path = require('path');

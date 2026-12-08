@@ -1,15 +1,8 @@
 /**
  * POST /uploads — recebe uma imagem e devolve a URL dela.
  *
- * Existe porque escudo e foto de jogador vinham da camera e eram guardados
- * como URI local do aparelho (file:///data/user/0/...). Esse caminho so vale
- * naquele celular: no servidor e em qualquer outro aparelho a imagem nao
- * existe. Com a API, a imagem precisa morar no servidor.
- *
- * Devolve caminho RELATIVO (`/uploads/abc.jpg`), nao absoluto, de proposito:
- * o PC acessa por localhost e o celular pelo IP da LAN. Guardar o host no
- * banco deixaria a imagem quebrada em metade dos clientes. Quem monta a URL
- * final e o app, prefixando com a propria API_BASE_URL.
+ * Devolve caminho RELATIVO (`/uploads/abc.jpg`): o PC acessa por localhost e o
+ * celular pelo IP da LAN, entao host no banco quebraria metade dos clientes.
  */
 const crypto = require('crypto');
 const fs = require('fs');

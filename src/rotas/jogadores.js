@@ -1,10 +1,6 @@
 /**
- * Recurso /jogadores
- * GET ?id_campeonato= | ?id_equipe= | GET :id | POST | PATCH | DELETE
- *
- * As estatisticas vem de vw_estatistica_jogador, nunca de coluna no jogador:
- * gol, assistencia e cartao sao somados a partir de partida_evento, e gol
- * sofrido so conta para quem esta em partida_goleiro daquela partida.
+ * /jogadores — estatistica vem de vw_estatistica_jogador, nunca de coluna:
+ * gol sofrido so conta para quem esta em partida_goleiro daquela partida.
  */
 const { Router } = require('express');
 
@@ -183,10 +179,8 @@ rotas.patch(
 );
 
 /**
- * Excluir jogador com evento continua barrado — mas por outro motivo que no
- * app: nao e mais para proteger contador, e para nao perder historico de
- * partida. `partida_evento -> jogador` e CASCADE, entao apagar o jogador
- * apagaria em silencio os gols dele de jogos ja realizados.
+ * Jogador com evento nao sai: `partida_evento -> jogador` e CASCADE, e apagar
+ * levaria em silencio os gols dele de jogos ja realizados.
  */
 rotas.delete(
   '/jogadores/:id',

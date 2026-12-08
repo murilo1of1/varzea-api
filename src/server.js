@@ -1,9 +1,6 @@
 /**
- * Sobe a API.
- *
- * Escuta em HOST (0.0.0.0 por padrao) e nao em 127.0.0.1: e isso que permite
- * o celular alcancar pela LAN. Com 127.0.0.1 o app no aparelho da timeout, que
- * parece bug de codigo e nao e.
+ * Sobe a API em HOST (0.0.0.0 por padrao), nao em 127.0.0.1 — e isso que deixa
+ * o celular alcancar pela LAN.
  */
 const os = require('os');
 

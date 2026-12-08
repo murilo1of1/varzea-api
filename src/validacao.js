@@ -1,9 +1,6 @@
 /**
- * Leitura e conferencia de entrada, e a checagem de dono.
- *
- * As travas de formato moram no banco (CHECK, UNIQUE, FK). Aqui so se garante
- * que o valor chega no tipo certo e com mensagem boa — erro de constraint
- * vira mensagem generica, e "Informe o nome do campeonato" ajuda mais.
+ * Conferencia de entrada e checagem de dono. As travas de formato moram no
+ * banco (CHECK, UNIQUE, FK); aqui so o tipo certo e a mensagem boa.
  */
 const { invalido, naoEncontrado, semPermissao } = require('./erros');
 
@@ -96,11 +93,8 @@ function exigirHora(valor) {
 }
 
 /**
- * Carrega o campeonato e confere que pertence ao usuario da sessao.
- * Toda escrita passa por aqui: leitura e publica, escrita e do dono.
- *
- * `cliente` so e passado quando a checagem precisa rodar dentro de uma
- * transacao ja aberta (a sumula faz isso); fora dela usa o pool.
+ * Carrega o campeonato e confere o dono — toda escrita passa por aqui.
+ * `cliente` so vem quando precisa rodar dentro de transacao aberta (sumula).
  */
 async function exigirCampeonatoDoUsuario(idCampeonato, idUsuario, cliente = null) {
   const executor = cliente ?? require('./db').pool;

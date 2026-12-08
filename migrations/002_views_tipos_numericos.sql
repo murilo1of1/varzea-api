@@ -1,12 +1,7 @@
 -- varzea-api · migration 002 — agregados como int, nao como string
 --
--- Motivo: COUNT() e SUM() no Postgres devolvem bigint/numeric, e o driver `pg`
--- entrega esses tipos como STRING em JavaScript (bigint nao cabe em Number
--- com seguranca, entao o driver nao arrisca converter).
---
--- Sem cast explicito, a API devolveria {"pontos":"3","gols":"2"} e o app
--- faria concatenacao em vez de soma: "2" + 1 = "21". Nenhum numero de
--- campeonato chega perto do limite de int, entao ::int e seguro aqui.
+-- COUNT()/SUM() devolvem bigint/numeric, e o driver `pg` entrega isso como
+-- string em JS. Sem o cast, "2" + 1 daria "21" no app.
 
 BEGIN;
 

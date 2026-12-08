@@ -1,9 +1,6 @@
 /**
- * Erro e resposta de erro.
- *
- * O formato do corpo e `{ message }` de proposito: o `api.js` do app le
- * exatamente `data.message` para montar a mensagem na tela. Mudar a chave
- * aqui faz o app mostrar "Erro HTTP 400" em vez do motivo real.
+ * Corpo de erro e sempre `{ message }`: o api.js do app le exatamente
+ * `data.message`. Mudar a chave aqui faz a tela mostrar "Erro HTTP 400".
  */
 class ErroHttp extends Error {
   constructor(status, message) {
@@ -50,12 +47,8 @@ function tratarErros(erro, req, res, next) {
     return res.status(traduzido.status).json({ message: traduzido.message });
   }
 
-  /**
-   * Erro de middleware que ja sabe o proprio status — o caso real e o
-   * `express.json()` com corpo malformado, que lanca SyntaxError com
-   * status 400. Sem isto viraria 500, e o app diria "Erro no servidor"
-   * para um problema que e do cliente.
-   */
+  // erro que ja traz status: express.json() com corpo malformado lanca
+  // SyntaxError com 400, e sem isto viraria 500
   const status = erro.status ?? erro.statusCode;
   if (Number.isInteger(status) && status >= 400 && status < 500) {
     const corpoInvalido = erro.type === 'entity.parse.failed';

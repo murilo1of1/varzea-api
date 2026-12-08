@@ -1,14 +1,9 @@
 /**
- * Semeia o minimo indispensavel: o usuario organizador. Sem ele nao existe
- * como entrar no painel.
- *
- * Nada de time, jogador ou partida de enfeite — o app vai ler do banco, e
- * banco com dado inventado e a mesma doenca do mock, so que mais longe.
+ * Semeia so o usuario organizador — sem ele nao da para entrar no painel.
+ * Idempotente.
  *
  *   npm run db:seed              -> so o organizador
  *   npm run db:seed -- --exemplo -> + um campeonato de demonstracao
- *
- * Idempotente: rodar duas vezes nao duplica nem quebra.
  */
 const { gerarHash } = require('../src/autenticacao');
 const { seed } = require('../src/config');

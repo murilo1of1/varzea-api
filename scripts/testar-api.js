@@ -1,11 +1,6 @@
 /**
- * Teste de fumaca da API. Sobe nada: espera a API ja rodando.
- *
- *   npm start                 (num terminal)
- *   node scripts/testar-api.js
- *
- * Cria um campeonato proprio, exercita tudo e apaga no fim (CASCADE leva
- * equipe, jogador, partida e evento). Nao encosta em dado existente.
+ * Teste de fumaca. Espera a API ja rodando (`npm start`).
+ * Cria um campeonato proprio, exercita tudo e apaga no fim.
  */
 const BASE = process.env.API || 'http://127.0.0.1:8080/varzea/api/v1';
 const LOGIN = process.env.SEED_LOGIN || 'organizador@varzea.com';

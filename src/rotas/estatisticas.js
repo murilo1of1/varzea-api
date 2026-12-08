@@ -1,12 +1,7 @@
 /**
- * /classificacao e /estatisticas/*
- *
- * Tudo sai de view. Nao existe tabela de classificacao nem coluna de contador:
- * `vw_classificacao` e `vw_estatistica_jogador` calculam a partir de partida e
- * partida_evento, entao corrigir uma sumula corrige a tabela sozinho.
- *
- * `/estatisticas/lideres` devolve o pacote inteiro de proposito: no app isso
- * era 5 chamadas locais paralelas, e virar 5 round-trips HTTP seria piorar.
+ * /classificacao e /estatisticas/* — tudo sai de view, nunca de contador,
+ * entao corrigir uma sumula corrige a tabela sozinho. `/lideres` devolve o
+ * pacote inteiro para a tela nao fazer 5 round-trips.
  */
 const { Router } = require('express');
 
@@ -59,9 +54,8 @@ rotas.get('/estatisticas/artilheiros', rankingPor('gols'));
 rotas.get('/estatisticas/assistencias', rankingPor('assistencias'));
 
 /**
- * Melhor defesa: so entra goleiro que pegou jogo, e ordena por media de gols
- * sofridos por partida. Era aqui o bug do app — sem o filtro de jogos, goleiro
- * recem-cadastrado tem 0 sofridos e ganhava sempre.
+ * Melhor defesa: so goleiro que pegou jogo, por media de gols sofridos. Sem o
+ * filtro, goleiro recem-cadastrado tem 0 sofridos e ganhava sempre.
  */
 function melhorDefesa(idCampeonato) {
   return umaLinha(
@@ -87,12 +81,8 @@ function extremoDeAtaque(idCampeonato, maior) {
 }
 
 /**
- * Pior disciplina. Ordena pelo peso (amarelo 1, vermelho 3), mas `valor` e o
- * total de cartoes — o numero que o card mostra. E a mesma regra dos outros
- * destaques: `valor` e o que se le na tela, o ORDER BY e o criterio.
- *
- * O peso vai entre parenteses de proposito: sem eles, `a + b * 3` ainda da o
- * resultado certo por precedencia, mas o leitor precisa conferir isso.
+ * Pior disciplina. ORDER BY pelo peso (amarelo 1, vermelho 3); `valor` e o
+ * total de cartoes, que e o numero que o card mostra.
  */
 function piorDisciplina(idCampeonato) {
   return umaLinha(

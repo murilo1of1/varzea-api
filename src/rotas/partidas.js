@@ -1,12 +1,7 @@
 /**
- * Recurso /partidas e a sumula.
- *
- * A sumula e um recurso unico da partida, por isso PUT e nao POST: reenviar
- * substitui. E o que torna possivel corrigir placar digitado errado — no app
- * de hoje publicar e irreversivel.
- *
- * Grava tudo numa transacao: ou placar, eventos e goleiros entram juntos, ou
- * nenhum entra. Meia sumula gravada seria pior que nenhuma.
+ * /partidas e a sumula. A sumula e recurso unico da partida, por isso PUT:
+ * reenviar substitui, e e assim que se corrige placar errado. Grava em
+ * transacao — meia sumula seria pior que nenhuma.
  */
 const { Router } = require('express');
 

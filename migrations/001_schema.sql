@@ -1,10 +1,7 @@
 -- varzea-api · migration 001 — schema inicial
 --
--- Convenção do padrão desenvweb2026: tabela no singular, chave id_<tabela>,
--- campos snake_case em português.
---
--- "equipe" em vez de "time" porque TIME é palavra-chave de tipo no SQL e
--- conviveria mal com partida.hora TIME na mesma migration.
+-- Convenção desenvweb2026: tabela no singular, chave id_<tabela>, snake_case.
+-- "equipe" e não "time" porque TIME é palavra-chave de tipo no SQL.
 
 BEGIN;
 

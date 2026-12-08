@@ -1,8 +1,6 @@
 /**
- * Sessao: POST /rpc/login, GET /rpc/me, POST /usuarios
- *
- * Mesmas rotas e mesmo shape de resposta do desenvweb2026, para o auth.js do
- * app poder trocar os seeds locais por fetch sem mudar nada nas telas.
+ * Sessao: POST /rpc/login, GET /rpc/me, POST /usuarios.
+ * Mesmo shape do desenvweb2026, para o auth.js do app nao mudar as telas.
  */
 const { Router } = require('express');
 
