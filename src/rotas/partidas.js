@@ -1,7 +1,10 @@
 /**
- * /partidas e a sumula. A sumula e recurso unico da partida, por isso PUT:
- * reenviar substitui, e e assim que se corrige placar errado. Grava em
- * transacao — meia sumula seria pior que nenhuma.
+ * /partidas, a sumula e o gerador de tabela.
+ *
+ * A sumula e recurso unico da partida, por isso PUT: reenviar substitui, e e
+ * assim que se corrige placar errado. Grava em transacao — meia sumula seria
+ * pior que nenhuma. `POST /campeonatos/:id/rodadas` mora aqui, e nao em
+ * campeonatos.js, porque so cria e valida partida.
  */
 const { Router } = require('express');
 
@@ -9,18 +12,25 @@ const { consultar, emTransacao, umaLinha } = require('../db');
 const { exigirSessao } = require('../autenticacao');
 const { conflito, invalido, naoEncontrado, rota } = require('../erros');
 const {
+  booleano,
   exigirCampeonatoDoUsuario,
   exigirData,
   exigirHora,
   exigirId,
   exigirInteiro,
+  inteiroOpcional,
   textoOpcional,
 } = require('../validacao');
+const { dataDaRodada, gerarConfrontos } = require('../rodadas');
 
 const rotas = Router();
 
 const TIPOS_EVENTO = ['gol', 'assistencia', 'amarelo', 'vermelho'];
 const LIMITE_POR_TIPO = { gol: 20, assistencia: 20, amarelo: 2, vermelho: 1 };
+const MAX_RODADAS = 80;
+const MAX_PARTIDAS_GERADAS = 500;
+const HORA_PADRAO = '15:00';
+const DIAS_ENTRE_RODADAS_PADRAO = 7;
 
 const SELECT_PARTIDA = `
   SELECT p.id_partida,
@@ -34,6 +44,7 @@ const SELECT_PARTIDA = `
          p.longitude::float8 AS longitude,
          p.placar_mandante,
          p.placar_visitante,
+         p.rodada,
          p.status,
          p.id_equipe_mandante,
          p.id_equipe_visitante,
@@ -120,6 +131,18 @@ async function partidaDoUsuario(idPartida, idUsuario, cliente = null) {
   return partida;
 }
 
+/** recusa equipe de outro campeonato — o banco so garante que a equipe existe */
+async function exigirEquipesDoCampeonato(ids, idCampeonato) {
+  const { n } = await umaLinha(
+    `SELECT count(*)::int AS n FROM equipe
+      WHERE id_equipe = ANY($1::int[]) AND id_campeonato = $2`,
+    [ids, idCampeonato],
+  );
+  if (n !== new Set(ids).size) {
+    throw invalido('Selecione duas equipes deste campeonato.');
+  }
+}
+
 rotas.post(
   '/partidas',
   exigirSessao,
@@ -133,13 +156,7 @@ rotas.post(
       throw invalido('O mandante e o visitante devem ser equipes diferentes.');
     }
 
-    // as duas equipes precisam ser deste campeonato
-    const { n } = await umaLinha(
-      `SELECT count(*)::int AS n FROM equipe
-        WHERE id_equipe = ANY($1::int[]) AND id_campeonato = $2`,
-      [[mandante, visitante], idCampeonato],
-    );
-    if (n !== 2) throw invalido('Selecione duas equipes deste campeonato.');
+    await exigirEquipesDoCampeonato([mandante, visitante], idCampeonato);
 
     const [criada] = await consultar(
       `INSERT INTO partida (id_campeonato, id_equipe_mandante, id_equipe_visitante,
@@ -164,6 +181,72 @@ rotas.post(
   }),
 );
 
+rotas.patch(
+  '/partidas/:id',
+  exigirSessao,
+  rota(async (req, res) => {
+    const id = exigirId(req.params.id, 'A partida');
+    await partidaDoUsuario(id, req.usuario.id_usuario);
+
+    const atual = await umaLinha(
+      `SELECT id_campeonato, id_equipe_mandante, id_equipe_visitante, data, hora,
+              local, latitude, longitude, rodada, status
+         FROM partida WHERE id_partida = $1`,
+      [id],
+    );
+
+    const mandante = req.body?.id_equipe_mandante;
+    const visitante = req.body?.id_equipe_visitante;
+    if ((mandante !== undefined || visitante !== undefined) && atual.status !== 'agendado') {
+      throw conflito(
+        'Partida finalizada nao troca de equipe: a sumula aponta para os jogadores de hoje. ' +
+          'Despublique a sumula primeiro.',
+      );
+    }
+
+    const novoMandante =
+      mandante === undefined ? atual.id_equipe_mandante : exigirId(mandante, 'A equipe mandante');
+    const novoVisitante =
+      visitante === undefined
+        ? atual.id_equipe_visitante
+        : exigirId(visitante, 'A equipe visitante');
+    if (novoMandante === novoVisitante) {
+      throw invalido('O mandante e o visitante devem ser equipes diferentes.');
+    }
+    await exigirEquipesDoCampeonato([novoMandante, novoVisitante], atual.id_campeonato);
+
+    await consultar(
+      `UPDATE partida
+          SET id_equipe_mandante  = $2,
+              id_equipe_visitante = $3,
+              data      = $4,
+              hora      = $5,
+              local     = $6,
+              latitude  = $7,
+              longitude = $8,
+              rodada    = $9
+        WHERE id_partida = $1`,
+      [
+        id,
+        novoMandante,
+        novoVisitante,
+        req.body?.data === undefined ? atual.data : exigirData(req.body.data),
+        req.body?.hora === undefined ? atual.hora : exigirHora(req.body.hora),
+        req.body?.local === undefined
+          ? atual.local
+          : textoOpcional(req.body.local, { max: 120 }),
+        req.body?.latitude === undefined ? atual.latitude : req.body.latitude,
+        req.body?.longitude === undefined ? atual.longitude : req.body.longitude,
+        req.body?.rodada === undefined
+          ? atual.rodada
+          : inteiroOpcional(req.body.rodada, 'A rodada', { min: 1, max: MAX_RODADAS }),
+      ],
+    );
+
+    res.json(await umaLinha(`${SELECT_PARTIDA} WHERE p.id_partida = $1`, [id]));
+  }),
+);
+
 rotas.delete(
   '/partidas/:id',
   exigirSessao,
@@ -173,6 +256,111 @@ rotas.delete(
     // evento e goleiro saem por CASCADE; a classificacao e view, recalcula
     await consultar('DELETE FROM partida WHERE id_partida = $1', [id]);
     res.status(204).end();
+  }),
+);
+
+// --- tabela do campeonato --------------------------------------------------
+
+/** recusa gerar por cima do que ja existe; so o agendado pode ser trocado */
+async function exigirTabelaLivre(idCampeonato, substituir) {
+  const { finalizadas, agendadas } = await umaLinha(
+    `SELECT count(*) FILTER (WHERE status = 'finalizado')::int AS finalizadas,
+            count(*) FILTER (WHERE status = 'agendado')::int   AS agendadas
+       FROM partida WHERE id_campeonato = $1`,
+    [idCampeonato],
+  );
+
+  if (finalizadas > 0) {
+    throw conflito(
+      `O campeonato ja tem ${finalizadas} partida(s) com sumula publicada. ` +
+        'Gerar a tabela de novo apagaria esses resultados.',
+    );
+  }
+  if (agendadas > 0 && !substituir) {
+    throw conflito(
+      `O campeonato ja tem ${agendadas} partida(s) na agenda. ` +
+        'Confirme a substituicao para trocar a tabela atual.',
+    );
+  }
+}
+
+rotas.post(
+  '/campeonatos/:id/rodadas',
+  exigirSessao,
+  rota(async (req, res) => {
+    const idCampeonato = exigirId(req.params.id, 'O campeonato');
+    await exigirCampeonatoDoUsuario(idCampeonato, req.usuario.id_usuario);
+
+    const substituir = booleano(req.body?.substituir, false);
+    await exigirTabelaLivre(idCampeonato, substituir);
+
+    const equipes = await consultar(
+      'SELECT id_equipe FROM equipe WHERE id_campeonato = $1 ORDER BY id_equipe',
+      [idCampeonato],
+    );
+    if (equipes.length < 2) {
+      throw invalido('Cadastre pelo menos duas equipes antes de gerar a tabela.');
+    }
+
+    const dataInicio = exigirData(req.body?.data_inicio);
+    const hora = req.body?.hora === undefined ? HORA_PADRAO : exigirHora(req.body.hora);
+    const local = textoOpcional(req.body?.local, { max: 120 });
+    const dias =
+      req.body?.dias_entre_rodadas === undefined
+        ? DIAS_ENTRE_RODADAS_PADRAO
+        : exigirInteiro(req.body.dias_entre_rodadas, 'O intervalo entre rodadas', {
+            min: 1,
+            max: 90,
+          });
+
+    const rodadas = gerarConfrontos(
+      equipes.map(equipe => equipe.id_equipe),
+      { turnoEReturno: booleano(req.body?.turno_e_returno, false) },
+    );
+
+    const jogos = rodadas.flatMap((confrontos, indice) =>
+      confrontos.map(([casa, fora]) => ({
+        casa,
+        fora,
+        rodada: indice + 1,
+        data: dataDaRodada(dataInicio, indice + 1, dias),
+      })),
+    );
+
+    if (rodadas.length > MAX_RODADAS || jogos.length > MAX_PARTIDAS_GERADAS) {
+      throw invalido(
+        `A tabela daria ${jogos.length} partidas em ${rodadas.length} rodadas, ` +
+          'acima do limite. Gere so o turno ou reduza as equipes.',
+      );
+    }
+
+    await emTransacao(async cliente => {
+      if (substituir) {
+        await cliente.query(
+          `DELETE FROM partida WHERE id_campeonato = $1 AND status = 'agendado'`,
+          [idCampeonato],
+        );
+      }
+      // uma ida ao banco so: 56 INSERTs em laco seriam 56 round-trips
+      await cliente.query(
+        `INSERT INTO partida (id_campeonato, id_equipe_mandante, id_equipe_visitante,
+                              data, hora, local, rodada)
+         SELECT $1, j.casa, j.fora, j.data, $2::time, $3, j.rodada
+           FROM unnest($4::int[], $5::int[], $6::date[], $7::int[])
+                AS j(casa, fora, data, rodada)`,
+        [
+          idCampeonato,
+          hora,
+          local,
+          jogos.map(jogo => jogo.casa),
+          jogos.map(jogo => jogo.fora),
+          jogos.map(jogo => jogo.data),
+          jogos.map(jogo => jogo.rodada),
+        ],
+      );
+    });
+
+    res.status(201).json({ rodadas: rodadas.length, partidas: jogos.length });
   }),
 );
 
